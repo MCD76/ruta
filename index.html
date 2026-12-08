@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Ruta</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1a12;--panel:#15261b;--ink:#eef6f0;--mute:#9bb3a2;--acc:#ff6a2b;--ok:#4fd18b;--line:#24402e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px}
+h1{font:700 24px/1 'Space Grotesk',sans-serif;margin:0;letter-spacing:-.5px}
+h1 b{color:var(--acc)}
+.icon{background:none;border:1px solid var(--line);color:var(--ink);border-radius:12px;height:44px;padding:0 14px;font:600 15px Inter,sans-serif}
+#map{flex:1;min-height:200px;background:#1b2c21}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.stat{background:var(--panel);padding:10px 12px}
+.stat span{display:block;color:var(--mute);font-size:13px}
+.stat strong{font:700 clamp(24px,7vw,34px)/1.1 'Space Grotesk',sans-serif;white-space:nowrap}
+.stat.big{grid-column:1/-1;text-align:center}
+.stat.big strong{font-size:clamp(44px,14vw,64px)}
+.bar{display:flex;gap:10px;padding:12px 16px;background:var(--panel);align-items:center}
+.bar select{flex:1;height:52px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:600 16px Inter,sans-serif;padding:0 12px}
+.go{height:64px;flex:2;border:0;border-radius:32px;font:700 20px 'Space Grotesk',sans-serif;color:#fff;background:var(--acc)}
+.go.pause{background:#c98a00}.go.stop{background:#c0392b;flex:1}
+.msg{padding:6px 16px;font-size:13px;color:var(--mute);background:var(--panel);min-height:26px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:2000}
+.sheet.on{display:flex}
+.card{background:var(--panel);width:100%;max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.card h2{font:700 22px 'Space Grotesk',sans-serif;margin:0 0 12px}
+.card label{display:block;color:var(--mute);font-size:13px;margin:12px 0 4px}
+.card input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;padding:0 12px}
+.row{display:flex;gap:10px;margin-top:16px}.row button{flex:1}
+.btn{height:48px;border-radius:12px;border:0;background:var(--acc);color:#fff;font:600 16px Inter,sans-serif}
+.btn.sec{background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.act{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.act small{color:var(--mute)}.act .st{font-size:12px}.act .st.ok{color:var(--ok)}.act .st.pend{color:#e0b04a}
+.act button{height:40px;padding:0 12px;font-size:14px}
+.empty{color:var(--mute);padding:16px 0}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,106,43,.3)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ru<b>ta</b></h1>
+  <div style="display:flex;gap:8px">
+    <button class="icon" id="bHist">Historial</button>
+    <button class="icon" id="bCfg">Ajustes</button>
+  </div>
+</header>
+<div id="map"></div>
+<div class="stats">
+  <div class="stat big"><span>Tiempo</span><strong id="sTime">0:00:00</strong></div>
+  <div class="stat"><span>Distancia</span><strong id="sDist">0,00 km</strong></div>
+  <div class="stat"><span id="lPace">Ritmo</span><strong id="sPace">–:–</strong></div>
+  <div class="stat"><span>Desnivel +</span><strong id="sEle">0 m</strong></div>
+</div>
+<div class="msg" id="msg">Pulsa Empezar cuando tengas señal GPS.</div>
+<div class="bar" id="bar">
+  <select id="type"><option value="correr">Correr</option><option value="bici">Bici</option><option value="caminar">Caminar</option><option value="monte">Monte</option></select>
+  <button class="go" id="bGo">Empezar</button>
+</div>
+
+<div class="sheet" id="cfg"><div class="card">
+  <h2>Ajustes</h2>
+  <label for="cUrl">URL del script de Google (termina en /exec)</label>
+  <input id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+  <label for="cKey">Clave (la misma que pusiste en el script)</label>
+  <input id="cKey" autocomplete="off">
+  <div class="row"><button class="btn sec" id="cTest">Probar</button><button class="btn" id="cSave">Guardar</button></div>
+  <div class="row"><button class="btn sec" id="cClose">Cerrar</button></div>
+</div></div>
+
+<div class="sheet" id="hist"><div class="card">
+  <h2>Historial</h2>
+  <div id="hList"></div>
+  <div class="row"><button class="btn sec" id="hSync">Subir pendientes</button><button class="btn sec" id="hClose">Cerrar</button></div>
+</div></div>
+
+<div class="sheet" id="end"><div class="card">
+  <h2>Actividad terminada</h2>
+  <label for="eName">Nombre</label>
+  <input id="eName">
+  <div class="row"><button class="btn sec" id="eDiscard">Descartar</button><button class="btn" id="eSave">Guardar en Drive</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);const typeSel=document.getElementById('type');
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- mapa ----
+const map=L.map('map',{zoomControl:false}).setView([42.85,-2.67],14);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const line=L.polyline([],{color:'#ff6a2b',weight:5}).addTo(map);
+const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="dot"></div>',iconSize:[22,22],iconAnchor:[11,11]})});
+
+// ---- estado ----
+let state='idle',pts=[],dist=0,eleGain=0,lastEle=null,elapsed=0,tStart=0,timer=null,watch=null,wake=null,follow=true,pending=null;
+map.on('dragstart',()=>follow=false);
+
+function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r;
+  const x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+const fmtT=s=>{s=Math.floor(s);return Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const fmtKm=m=>(m/1000).toFixed(2).replace('.',',')+' km';
+function paceTxt(sec,m){const t=typeSel.value;
+  if(t==='bici'){$('lPace').textContent='Velocidad';return m>20?((m/1000)/(sec/3600)).toFixed(1).replace('.',',')+' km/h':'–'}
+  $('lPace').textContent='Ritmo';if(m<20)return '–:–';const p=sec/(m/1000);return Math.floor(p/60)+':'+String(Math.round(p%60)).padStart(2,'0')+' /km'}
+const now=()=>elapsed+(state==='run'?(Date.now()-tStart)/1000:0);
+function draw(){const s=now();$('sTime').textContent=fmtT(s);$('sDist').textContent=fmtKm(dist);$('sPace').textContent=paceTxt(s,dist);$('sEle').textContent=Math.round(eleGain)+' m'}
+
+function onPos(p){
+  const c=p.coords,pt={lat:c.latitude,lon:c.longitude,ele:c.altitude,t:p.timestamp,acc:c.accuracy};
+  const ll=[pt.lat,pt.lon];
+  if(!map.hasLayer(me))me.addTo(map);me.setLatLng(ll);if(follow)map.setView(ll,Math.max(map.getZoom(),16));
+  $('msg').textContent='GPS: precisión ±'+Math.round(c.accuracy)+' m'+(state==='run'?' · grabando':'');
+  if(state!=='run'||c.accuracy>35)return;
+  const last=pts[pts.length-1];
+  if(last){const d=hav(last,pt);if(d<3)return;if(d/Math.max((pt.t-last.t)/1000,1)>40)return;dist+=d}
+  if(pt.ele!=null){if(lastEle!=null&&pt.ele-lastEle>2)eleGain+=pt.ele-lastEle;if(lastEle==null||Math.abs(pt.ele-lastEle)>2)lastEle=pt.ele}
+  pts.push(pt);line.addLatLng(ll);draw();
+}
+function startGPS(){if(watch!=null)return;if(!navigator.geolocation){$('msg').textContent='Este navegador no tiene GPS.';return}
+  watch=navigator.geolocation.watchPosition(onPos,e=>$('msg').textContent='GPS: '+(e.code===1?'permiso denegado. Actívalo en el navegador.':e.message),{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+async function lockScreen(on){try{if(on&&'wakeLock'in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state==='run')lockScreen(true)});
+
+function setBar(){const b=$('bar');
+  if(state==='idle'){b.innerHTML='';b.append(typeSel);typeSel.disabled=false;const g=mk('go','Empezar',start);b.append(g)}
+  else{typeSel.disabled=true;b.innerHTML='';b.append(mk('go'+(state==='run'?' pause':''),state==='run'?'Pausa':'Seguir',state==='run'?pause:resume),mk('go stop','Fin',finish))}}
+function mk(cls,txt,fn){const x=document.createElement('button');x.className=cls;x.textContent=txt;x.onclick=fn;return x}
+
+function start(){pts=[];dist=0;eleGain=0;lastEle=null;elapsed=0;line.setLatLngs([]);follow=true;state='run';tStart=Date.now();
+  startGPS();lockScreen(true);timer=setInterval(draw,1000);setBar();draw();LS.set('ruta_live',null)}
+function pause(){elapsed=now();state='pause';setBar();draw()}
+function resume(){state='run';tStart=Date.now();setBar();lockScreen(true)}
+function finish(){if(state==='run')elapsed=now();state='pause';clearInterval(timer);draw();
+  const d=new Date(),t=typeSel.selectedOptions[0].textContent;
+  $('eName').value=t+' '+d.toLocaleDateString('es-ES')+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  $('end').classList.add('on')}
+function reset(){state='idle';lockScreen(false);setBar();line.setLatLngs([]);dist=0;elapsed=0;eleGain=0;draw();$('end').classList.remove('on')}
+$('eDiscard').onclick=()=>{if(pts.length<2||confirmInline())reset()};
+function confirmInline(){const b=$('eDiscard');if(b.dataset.c){delete b.dataset.c;return true}b.dataset.c=1;b.textContent='¿Seguro? Pulsa otra vez';setTimeout(()=>{delete b.dataset.c;b.textContent='Descartar'},3000);return false}
+
+function gpx(a){const tp=a.pts.map(p=>`<trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${p.ele!=null?`<ele>${p.ele.toFixed(1)}</ele>`:''}<time>${new Date(p.t).toISOString()}</time></trkpt>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Ruta" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(a.name)}</name><time>${new Date(a.start).toISOString()}</time></metadata>\n<trk><name>${esc(a.name)}</name><type>${esc(a.type)}</type><trkseg>\n${tp}\n</trkseg></trk>\n</gpx>`}
+
+$('eSave').onclick=()=>{
+  const a={id:Date.now(),name:$('eName').value.trim()||'Actividad',type:typeSel.value,start:pts[0]?.t||Date.now(),secs:Math.round(elapsed),dist:Math.round(dist),ele:Math.round(eleGain),pts:pts.map(p=>({lat:p.lat,lon:p.lon,ele:p.ele,t:p.t})),synced:false};
+  const h=LS.get('ruta_hist',[]);h.unshift(a);LS.set('ruta_hist',h);reset();upload(a.id);
+};
+
+async function upload(id){
+  const cfg=LS.get('ruta_cfg',{});const h=LS.get('ruta_hist',[]);const a=h.find(x=>x.id===id);if(!a)return;
+  if(!cfg.url){$('msg').textContent='Guardada en el móvil. Configura Ajustes para subirla a Drive.';return}
+  $('msg').textContent='Subiendo a Drive…';
+  const d=new Date(a.start);
+  const body=JSON.stringify({key:cfg.key||'',name:a.name,type:a.type,date:d.toLocaleDateString('es-ES')+' '+d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),
+    km:+(a.dist/1000).toFixed(2),time:fmtT(a.secs),secs:a.secs,ele:a.ele,pace:paceTxt(a.secs,a.dist),gpx:gpx(a),file:fileName(a)});
+  try{
+    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,redirect:'follow'});
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'error');
+    a.synced=true;LS.set('ruta_hist',h);$('msg').textContent='✓ Guardada en Drive: '+a.name;
+  }catch(e){$('msg').textContent='No se pudo subir ('+e.message+'). Queda pendiente en el historial.'}
+  renderHist();
+}
+const fileName=a=>{const d=new Date(a.start),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}_${a.type}.gpx`};
+
+function renderHist(){const h=LS.get('ruta_hist',[]);
+  $('hList').innerHTML=h.length?h.map(a=>`<div class="act"><div><strong>${esc(a.name)}</strong><br><small>${fmtKm(a.dist)} · ${fmtT(a.secs)} · ${esc(paceTxt(a.secs,a.dist))}</small><br><span class="st ${a.synced?'ok':'pend'}">${a.synced?'En Drive':'Pendiente de subir'}</span></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn sec" data-gpx="${a.id}">GPX</button><button class="btn sec" data-del="${a.id}">Borrar</button></div></div>`).join(''):'<div class="empty">Aún no hay actividades.</div>';}
+$('hList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const h=LS.get('ruta_hist',[]);
+  if(b.dataset.gpx){const a=h.find(x=>x.id==b.dataset.gpx);const f=new File([gpx(a)],fileName(a),{type:'application/gpx+xml'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:a.name})}catch(_){}}
+    else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}}
+  if(b.dataset.del){if(!b.dataset.c){b.dataset.c=1;b.textContent='¿Seguro?';return}LS.set('ruta_hist',h.filter(x=>x.id!=b.dataset.del));renderHist()}};
+$('hSync').onclick=async()=>{for(const a of LS.get('ruta_hist',[]).filter(x=>!x.synced))await upload(a.id)};
+$('bHist').onclick=()=>{renderHist();$('hist').classList.add('on')};
+$('hClose').onclick=()=>$('hist').classList.remove('on');
+
+$('bCfg').onclick=()=>{const c=LS.get('ruta_cfg',{});$('cUrl').value=c.url||'';$('cKey').value=c.key||'';$('cfg').classList.add('on')};
+$('cClose').onclick=()=>$('cfg').classList.remove('on');
+$('cSave').onclick=()=>{LS.set('ruta_cfg',{url:$('cUrl').value.trim(),key:$('cKey').value.trim()});$('cfg').classList.remove('on');$('msg').textContent='Ajustes guardados.'};
+$('cTest').onclick=async()=>{const b=$('cTest');b.textContent='Probando…';
+  try{const r=await fetch($('cUrl').value.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:$('cKey').value.trim(),ping:true})});const j=await r.json();b.textContent=j.ok?'✓ Conectado':'✗ '+(j.error||'Error')}
+  catch(e){b.textContent='✗ Sin conexión'}setTimeout(()=>b.textContent='Probar',3000)};
+
+typeSel.onchange=draw;
+setBar();draw();startGPS();
+}
+</script>
+</body>
+</html>
